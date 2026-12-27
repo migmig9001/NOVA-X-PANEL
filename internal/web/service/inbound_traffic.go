@@ -116,10 +116,14 @@ func (s *InboundService) addInboundTraffic(tx *gorm.DB, traffics []*xray.Traffic
 
 	for _, traffic := range traffics {
 		if traffic.IsInbound {
+			var m float64
+			if m, err = inboundMultiplier(tx, traffic.Tag); err != nil {
+				return err
+			}
 			err = tx.Model(&model.Inbound{}).Where("tag = ? AND node_id IS NULL", traffic.Tag).
 				Updates(map[string]any{
-					"up":   gorm.Expr(database.ClampedAddExpr("up"), traffic.Up),
-					"down": gorm.Expr(database.ClampedAddExpr("down"), traffic.Down),
+					"up":   gorm.Expr(database.ClampedAddExpr("up"), scaleBytes(traffic.Up, m)),
+					"down": gorm.Expr(database.ClampedAddExpr("down"), scaleBytes(traffic.Down, m)),
 				}).Error
 			if err != nil {
 				return err
@@ -136,6 +140,10 @@ func (s *InboundService) addClientTraffic(tx *gorm.DB, traffics []*xray.ClientTr
 	traffics, err = canonicalizeClientTraffic(tx, traffics)
 	if err != nil {
 		return fmt.Errorf("resolve client traffic identities: %w", err)
+	}
+	// Entries are copies made above, so the caller's raw counters stay untouched.
+	if err = applyClientMultipliers(tx, traffics); err != nil {
+		return err
 	}
 
 	emails := make([]string, 0, len(traffics))

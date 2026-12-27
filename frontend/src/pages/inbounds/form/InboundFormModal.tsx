@@ -737,6 +737,10 @@ export default function InboundFormModal({
         <Switch />
       </FormField>
 
+      <FormField name="trafficMultiplier" label="ضریب حجم (Multiplier)">
+        <InputNumber min={0.01} max={100} step={0.1} />
+      </FormField>
+
       {protocol === Protocols.VLESS && (
         <FormField
           name="disableFlow"
